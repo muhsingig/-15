@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'wasm-unsafe-eval'; connect-src 'self' file: data: blob:; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'">
+  <title>Afterglow</title>
+  <link rel="stylesheet" href="stage.css">
+</head>
+<body class="layout-lyrics idle">
+  <div id="bg" aria-hidden="true">
+    <div class="bg-layer"><div class="blob a"></div><div class="blob b"></div><div class="blob c"></div></div>
+    <div class="bg-layer"><div class="blob a"></div><div class="blob b"></div><div class="blob c"></div></div>
+    <div class="bg-shade"></div>
+  </div>
+
+  <header id="chrome">
+    <div class="brand">Afterglow</div>
+    <div class="win">
+      <button data-win="minimize" title="Minimise" aria-label="Minimise"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+      <button data-win="fullscreen" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 12 12"><path d="M2 4.5V2h2.5M7.5 2H10v2.5M10 7.5V10H7.5M4.5 10H2V7.5"/></svg></button>
+      <button data-win="close" title="Close to tray" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <section id="player">
+      <div id="clock" aria-hidden="true">--:--</div>
+      <div id="art-wrap">
+        <img id="art" alt="">
+        <div id="art-empty"><span>♪</span></div>
+      </div>
+      <div id="meta">
+        <div id="title">Nothing playing</div>
+        <div id="artist">Play a song in Spotify, YouTube or any player</div>
+      </div>
+      <div id="progress"><div id="bar"><div id="fill"></div></div>
+        <div id="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
+      </div>
+      <div id="controls">
+        <button data-media="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button data-media="toggle" id="playpause" aria-label="Play or pause">
+          <svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>
+        </button>
+        <button data-media="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+      <div id="now-line" aria-live="polite"></div>
+    </section>
+
+    <section id="lyrics-view">
+      <div id="lyrics"></div>
+      <div id="lyrics-note"></div>
+    </section>
+  </main>
+
+  <!-- Lock-screen view: full-screen cover, date + glass clock, word-by-word lyric constellation -->
+  <section id="lock">
+    <div class="lock-art"></div><div class="lock-art"></div>
+    <div id="lock-shade"></div>
+    <svg id="sky" aria-hidden="true">
+      <defs>
+        <filter id="word-glow" x="-50%" y="-80%" width="200%" height="260%">
+          <feGaussianBlur stdDeviation="6" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <path id="star" d="M0 -1 C0.12 -0.12 0.12 -0.12 1 0 C0.12 0.12 0.12 0.12 0 1 C-0.12 0.12 -0.12 0.12 -1 0 C-0.12 -0.12 -0.12 -0.12 0 -1Z"/>
+      </defs>
+      <g id="sky-groups"></g>
+    </svg>
+    <div id="lock-depth"></div>
+    <div id="lock-styles"></div>
+    <div id="lock-time">
+      <div id="lock-date"></div>
+      <div id="lock-clock">--:--</div>
+    </div>
+    <nav id="dock" aria-label="Playback">
+      <div class="dock-col">
+        <button data-media="back10" title="Back 10 seconds" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 1-7 7" /><path d="M12 2v6l-4-3z" class="fill"/></svg></button>
+        <button data-media="prev" title="Previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path class="fill" d="M11.5 6v12L3.5 12zM20.5 6v12l-8-6z"/></svg></button>
+        <button data-media="toggle" class="pp" title="Play / pause" aria-label="Play or pause">
+          <svg class="i-play" viewBox="0 0 24 24"><path class="fill" d="M8 5.5v13l10-6.5z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><path class="fill" d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z"/></svg>
+        </button>
+        <button data-media="next" title="Next" aria-label="Next"><svg viewBox="0 0 24 24"><path class="fill" d="M12.5 6v12l8-6zM3.5 6v12l8-6z"/></svg></button>
+        <button data-media="fwd10" title="Forward 10 seconds" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5a7 7 0 1 0 7 7" /><path d="M12 2v6l4-3z" class="fill"/></svg></button>
+      </div>
+      <div class="dock-col side">
+        <button data-toggle="lockLyrics" class="sq" title="Lyrics (L)" aria-label="Lyrics on or off"><svg viewBox="0 0 24 24"><path class="fill" d="M12 3c.4 3.9 1.1 4.6 5 5-3.9.4-4.6 1.1-5 5-.4-3.9-1.1-4.6-5-5 3.9-.4 4.6-1.1 5-5zM17.5 13c.25 2.1.65 2.5 2.75 2.75-2.1.25-2.5.65-2.75 2.75-.25-2.1-.65-2.5-2.75-2.75 2.1-.25 2.5-.65 2.75-2.75z"/></svg></button>
+        <button data-toggle="glow" class="round" title="Edge glow (G)" aria-label="Edge glow on or off"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" class="fill"/><circle cx="12" cy="12" r="7.6"/></svg></button>
+        <button data-exit title="Back to lyrics (M)" aria-label="Back to the lyrics view"><svg viewBox="0 0 24 24"><path d="M14 4v6h6M10 20v-6H4M14 10l6.5-6.5M10 14l-6.5 6.5"/></svg></button>
+      </div>
+    </nav>
+    <div id="lock-hint"></div>
+  </section>
+
+  <!-- Karaoke mode (K): two big lines, filling with colour word by word -->
+  <section id="karaoke">
+    <div class="kr-bg"></div>
+    <div class="kr-head">
+      <img class="kr-art" alt="">
+      <div class="kr-meta"><div class="kr-title"></div><div class="kr-artist"></div></div>
+    </div>
+    <div class="kr-rows">
+      <div class="kr-row"><div class="kr-dots" data-n="0"><i></i><i></i><i></i></div><div class="kr-words"></div><div class="kr-mean"></div></div>
+      <div class="kr-row"><div class="kr-dots" data-n="0"><i></i><i></i><i></i></div><div class="kr-words"></div><div class="kr-mean"></div></div>
+    </div>
+    <div class="kr-note"></div>
+    <div class="kr-foot">
+      <div class="kr-bar"><div class="kr-fill"></div></div>
+      <div class="kr-controls">
+        <button data-media="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+        <button data-media="toggle" class="kr-pp" aria-label="Play or pause">
+          <svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>
+        </button>
+        <button data-media="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+        <button class="kr-exit" title="Leave karaoke (K)" aria-label="Leave karaoke">Exit karaoke</button>
+      </div>
+    </div>
+  </section>
+
+  <footer id="hints">
+    <span><kbd>Space</kbd> play/pause</span>
+    <span><kbd>←</kbd><kbd>→</kbd> skip</span>
+    <span><kbd>M</kbd> layout</span>
+    <span><kbd>K</kbd> karaoke</span>
+    <span><kbd>G</kbd> glow</span>
+    <span><kbd>T</kbd> Hindi / English letters</span>
+    <span><kbd>E</kbd> English meaning</span>
+    <span><kbd>Ctrl</kbd><kbd>E</kbd> edit lyrics</span>
+    <span><kbd>R</kbd> record a reel</span>
+    <span><kbd>F</kbd> full screen</span>
+    <span><kbd>[</kbd><kbd>]</kbd> lyric timing</span>
+  </footer>
+  <div id="toast" role="status"></div>
+
+  <script src="../shared/palette.js"></script>
+  <script src="../shared/translit.js"></script>
+  <script src="contrast.js"></script>
+  <script src="constellation.js"></script>
+  <script src="karaoke.js"></script>
+  <script src="lockstyles.js"></script>
+  <script src="depth.js"></script>
+  <script src="editor.js"></script>
+  <script src="recorder.js"></script>
+  <script src="stage.js"></script>
+</body>
+</html>

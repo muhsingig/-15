@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+  <title>Afterglow glow</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+    canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      transition: opacity 1.2s ease;
+    }
+    #rim {
+      position: fixed; inset: 0; pointer-events: none;
+      border-radius: 0;
+      box-shadow: inset 0 0 0 2px var(--rim, #ff5c8a), inset 0 0 14px 3px var(--rim, #ff5c8a);
+      opacity: 0;
+      will-change: opacity;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glow"></canvas>
+  <div id="rim"></div>
+  <script src="../shared/palette.js"></script>
+  <script src="glow.js"></script>
+</body>
+</html>
