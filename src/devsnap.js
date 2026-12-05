@@ -95,6 +95,14 @@ module.exports = function devsnap(dir, get) {
       console.log('[snap] done');
       return;
     }
+    if (process.env.AFTERGLOW_SNAP_QUIT) {
+      // quit like the tray's Quit does, after the lock-screen cover had time to be set
+      await wait(+process.env.AFTERGLOW_SNAP_QUIT);
+      console.log('[test] quitting');
+      require('electron').app.quit();
+      return;
+    }
+    if (process.env.AFTERGLOW_SNAP_STAY) { await wait(+process.env.AFTERGLOW_SNAP_STAY); console.log('[snap] done'); return; }
     if (process.env.AFTERGLOW_SNAP_WINLOCK) {
       // real Windows lock-screen picture: set by the app, held for a read-back, then put back
       await wait(14000);

@@ -9,7 +9,7 @@ YouTube / YouTube Music in Chrome or Edge, VLC, etc.
 
 ## Install it
 
-1. Double-click **dist\Afterglow-Setup-0.5.0.exe**. It installs in a few seconds and
+1. Double-click **dist\Afterglow-Setup-0.5.1.exe**. It installs in a few seconds and
    opens Afterglow. Nothing to set up, no admin rights needed.
 2. The first time, Windows may show "Windows protected your PC" (the app isn't signed,
    because that costs money). Click **More info**, then **Run anyway**.
@@ -125,7 +125,11 @@ Then tick **Sync lights with the music**. Everything stays on your Wi-Fi; no acc
 Tray > **Album cover on the Windows lock screen**. While music plays, the real Windows
 lock screen (Win+L) shows the cover, blurred across the screen with the sharp cover and
 the song name under Windows' clock. Your old lock-screen picture is saved first and put
-back when you untick it. If you used Windows Spotlight (changing pictures), switch it back
+back when the music has been stopped or paused for a minute, when you quit Afterglow,
+when Windows shuts down or you sign out, and when you untick the option.
+
+Closing the lyrics window doesn't quit Afterglow (it stays in the tray), so the cover keeps
+following your music. Use **Quit Afterglow** in the tray menu to stop it completely. If you used Windows Spotlight (changing pictures), switch it back
 on in Settings > Personalisation > Lock screen afterwards.
 
 ## Screensaver (when you step away)
@@ -232,4 +236,6 @@ Releases): set `build.publish` in package.json to your repo and publish with
   (meanings + editor), `AFTERGLOW_SNAP_KARAOKE=1` (karaoke + readability), `AFTERGLOW_SNAP_REC=1` (records a short reel) or
   `AFTERGLOW_SS_PREVIEW=1 AFTERGLOW_NO_LOCK=1` (screensaver without locking).
   `AFTERGLOW_WINLOCK_DRY=1` makes the lock-screen picture without setting it;
+  `AFTERGLOW_WINLOCK_STOP_MS` shortens the wait before the old picture comes back;
+  `AFTERGLOW_SNAP_QUIT=<ms>` quits after that long (tests the restore on quit);
   `AFTERGLOW_REMOTE_HOST=127.0.0.1` keeps the phone server on this PC only.

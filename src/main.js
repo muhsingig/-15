@@ -205,7 +205,10 @@ async function pairHue() {
 
 // ---------- Windows lock screen (opt-in) ----------
 // While music plays, the real Windows lock screen shows the cover. The picture that was
-// there before is saved first and put back when the option is switched off.
+// there before is saved first (original.jpg) and put back when the music stops for a while,
+// when Afterglow quits, when Windows shuts down / signs out, and when the option is switched
+// off. Windows keeps a lock-screen picture until someone changes it, so Afterglow has to.
+// original.jpg exists exactly while the cover is on the lock screen.
 const LOCK_PS = app.isPackaged
   ? path.join(process.resourcesPath, 'helper', 'lockscreen.ps1')
   : path.join(__dirname, '..', 'helper', 'lockscreen.ps1');
@@ -225,16 +228,42 @@ async function asDataUrl(src) {
   const b = Buffer.from(await r.arrayBuffer());
   return `data:${r.headers.get('content-type') || 'image/jpeg'};base64,${b.toString('base64')}`;
 }
-let winLockKey = '', winLockTimer = null, winLockFlip = false;
+let winLockKey = '', winLockTimer = null, winLockFlip = false, winLockStopTimer = null;
+let winLockQueue = Promise.resolve(); // set / restore run one at a time
+const winLockOrig = () => path.join(lockDir(), 'original.jpg');
+const WINLOCK_STOP_MS = +process.env.AFTERGLOW_WINLOCK_STOP_MS || 60 * 1000; // paused or nothing playing this long: put the old picture back
 function queueWinLock() {
-  if (!settings.winLockCover || nowPlaying.status !== 'playing' || !nowPlaying.thumbnail) return;
+  if (nowPlaying.status !== 'playing') {
+    clearTimeout(winLockTimer); winLockTimer = null;
+    if (!winLockStopTimer && fs.existsSync(winLockOrig())) {
+      winLockStopTimer = setTimeout(() => { winLockStopTimer = null; if (nowPlaying.status !== 'playing') restoreWinLock('music stopped'); }, WINLOCK_STOP_MS);
+    }
+    return;
+  }
+  clearTimeout(winLockStopTimer); winLockStopTimer = null;
+  if (!settings.winLockCover || !nowPlaying.thumbnail) return;
   if (winLockTimer) return;
-  winLockTimer = setTimeout(updateWinLock, 4000); // wait for the cover to settle
+  winLockTimer = setTimeout(() => { winLockQueue = winLockQueue.then(updateWinLock); }, 4000); // wait for the cover to settle
+}
+function restoreWinLock(why) {
+  clearTimeout(winLockTimer); winLockTimer = null;
+  clearTimeout(winLockStopTimer); winLockStopTimer = null;
+  winLockKey = '';
+  winLockQueue = winLockQueue.then(async () => {
+    const orig = winLockOrig();
+    if (!fs.existsSync(orig) || process.env.AFTERGLOW_WINLOCK_DRY) return false;
+    const out = await runLockPs(['-Image', orig]);
+    if (!out.startsWith('ok')) { console.error('[winlock] restore', out); return false; }
+    try { fs.unlinkSync(orig); } catch {}
+    console.log('[winlock] restored', why ? `(${why})` : '');
+    return true;
+  });
+  return winLockQueue;
 }
 async function updateWinLock() {
   winLockTimer = null;
   const art = nowPlaying.thumbnail;
-  if (!settings.winLockCover || !art || !glow || glow.isDestroyed()) return;
+  if (!settings.winLockCover || nowPlaying.status !== 'playing' || !art || !glow || glow.isDestroyed()) return;
   const key = `${nowPlaying.key}|${art.length}|${art.slice(-48)}`;
   if (key === winLockKey) return;
   winLockKey = key;
@@ -263,13 +292,7 @@ async function setWinLockCover(on) {
     notify('The Windows lock screen will show the album cover while music plays. Untick it in the tray to get your old picture back.');
     return;
   }
-  clearTimeout(winLockTimer); winLockTimer = null;
-  const orig = path.join(lockDir(), 'original.jpg');
-  if (fs.existsSync(orig) && !process.env.AFTERGLOW_WINLOCK_DRY) {
-    const out = await runLockPs(['-Image', orig]);
-    if (out.startsWith('ok')) { try { fs.unlinkSync(orig); } catch {} console.log('[winlock] restored'); notify('Your old lock-screen picture is back.'); }
-    else console.error('[winlock] restore', out);
-  }
+  if (await restoreWinLock('switched off')) notify('Your old lock-screen picture is back.');
 }
 
 // ---------- phone screen ----------
@@ -657,8 +680,25 @@ app.whenReady().then(() => {
 
 app.on('second-instance', createStage);
 app.on('window-all-closed', (e) => { /* keep running in the tray */ });
-app.on('before-quit', () => {
+let quitReady = false;
+app.on('before-quit', (e) => {
   app.isQuitting = true;
   if (helper) helper.kill();
+  // put the user's own lock-screen picture back before going (at most ~8 s)
+  if (!quitReady && fs.existsSync(winLockOrig()) && !process.env.AFTERGLOW_WINLOCK_DRY) {
+    e.preventDefault();
+    quitReady = true;
+    Promise.race([restoreWinLock('quitting'), new Promise((r) => setTimeout(r, 8000))]).finally(() => app.quit());
+  }
 });
+// Windows shutting down or signing out doesn't wait for promises: restore synchronously.
+function restoreWinLockNow() {
+  const orig = winLockOrig();
+  if (!fs.existsSync(orig) || process.env.AFTERGLOW_WINLOCK_DRY) return;
+  try {
+    const r = require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', LOCK_PS, '-Image', orig], { windowsHide: true, timeout: 6000 });
+    if (String(r.stdout || '').trim().startsWith('ok')) fs.unlinkSync(orig);
+  } catch {}
+}
 app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('browser-window-created', (_e, w) => w.on('session-end', restoreWinLockNow));
